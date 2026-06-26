@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="팀 주문 취합 웹사이트 - 팀원들이 각자 메뉴를 선택하면 실시간으로 취합됩니다">
+  <title>☕ 주문 받습니다!</title>
+
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+
+  <!-- Stylesheet (Cache Busting added) -->
+  <link rel="stylesheet" href="css/style.css?v=20260626_1742">
+</head>
+<body>
+
+  <!-- ========== APP CONTAINER ========== -->
+  <div class="app-container">
+
+    <!-- ========== HEADER ========== -->
+    <header class="app-header">
+      <div class="header-content" style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+        <h1 class="logo" style="margin: 0; font-size: var(--font-size-lg);">☕ <span class="logo-text">주문 받습니다!</span></h1>
+        <div id="connection-status" class="connection-status offline">
+          <span class="status-dot offline"></span> 연결 중...
+        </div>
+      </div>
+    </header>
+
+    <!-- ========== TOAST CONTAINER ========== -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="main-content" style="padding-bottom: 90px;">
+
+      <!-- ===== TAB 1: ORDER (주문하기) ===== -->
+      <section id="tab-order" class="tab-content active">
+
+        <!-- Orderer Selection -->
+        <div class="section-card">
+          <h3 class="section-title" style="margin-bottom: var(--space-2);">👤 주문자 선택</h3>
+          <div class="orderer-form" style="display: flex; flex-direction: column; gap: var(--space-2);">
+            <div class="form-group" style="margin: 0;">
+              <select id="orderer-select" class="form-select">
+                <option value="">-- 주문자 선택 --</option>
+              </select>
+            </div>
+
+            <div class="proxy-options" style="display: flex; gap: var(--space-4); margin: var(--space-1) 0 0 0;">
+              <label class="form-checkbox">
+                <input type="checkbox" id="proxy-order-checkbox">
+                <span class="form-checkbox__label">🤝 대리주문</span>
+              </label>
+              <label class="form-checkbox">
+                <input type="checkbox" id="guest-order-checkbox">
+                <span class="form-checkbox__label">👋 게스트 주문</span>
+              </label>
+            </div>
+
+            <!-- Proxy target (hidden by default) -->
+            <div id="proxy-section" class="form-group" style="display:none; margin: var(--space-1) 0 0 0;">
+              <label class="form-label" style="margin-bottom: var(--space-1);">대리 주문 대상</label>
+              <select id="proxy-target-select" class="form-select">
+                <option value="">-- 대리 대상 선택 --</option>
+              </select>
+            </div>
+
+            <!-- Guest name (hidden by default) -->
+            <div id="guest-section" class="form-group" style="display:none; margin: var(--space-1) 0 0 0;">
+              <label class="form-label" style="margin-bottom: var(--space-1);">게스트 이름</label>
+              <input type="text" id="guest-name-input" class="form-input" placeholder="이름을 입력하세요">
+            </div>
+          </div>
+        </div>
+
+        <!-- Restaurant Search -->
+        <div class="section-card">
+          <h3 class="section-title" style="margin-bottom: var(--space-3);">🏪 음식점 선택</h3>
+          <div class="search-bar">
+            <input type="text" id="restaurant-search" class="search-bar__input" placeholder="음식점/카페 검색...">
+            <span class="search-bar__icon">🔍</span>
+            <button class="search-bar__clear" id="restaurant-search-clear" style="border: none; background: none; cursor: pointer;">✕</button>
+          </div>
+          <div id="restaurant-list" class="restaurant-cards">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Menu Section (category chips + menu list) -->
+        <div id="menu-section" class="section-card" style="display:none;">
+          <h3 class="section-title" id="menu-section-title" style="margin-bottom: var(--space-3);">📋 메뉴</h3>
+          <div id="category-chips" class="category-chips">
+            <!-- Rendered dynamically -->
+          </div>
+          <div id="menu-list" class="menu-cards">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Manual Order -->
+        <div class="section-card">
+          <h3 class="section-title" style="margin-bottom: var(--space-1);">✏️ 수동 주문 입력</h3>
+          <p class="section-desc" style="color: var(--color-text-muted); font-size: var(--font-size-sm); margin-bottom: var(--space-2);">메뉴판에 없는 메뉴를 직접 입력할 수 있어요</p>
+          <div class="manual-order-form" style="display: flex; flex-direction: column; gap: var(--space-2);">
+            <div class="form-group" style="margin: 0;">
+              <input type="text" id="manual-shop" class="form-input" placeholder="가게명 (예: 도프커피)">
+            </div>
+            <div class="form-group" style="display: flex; gap: var(--space-2); margin: 0;">
+              <input type="text" id="manual-menu" class="form-input" placeholder="메뉴명" style="flex: 2;">
+              <input type="number" id="manual-price" class="form-input" placeholder="가격(천원)" step="0.1" style="flex: 1;">
+            </div>
+            <button class="btn btn--primary btn--full" id="manual-order-btn" style="margin-top: var(--space-1);">
+              🚀 바로 주문하기
+            </button>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===== TAB 2: BOARD (주문현황) ===== -->
+      <section id="tab-board" class="tab-content">
+
+        <!-- Board Actions -->
+        <div class="section-card board-header-card" style="margin-bottom: var(--space-4);">
+          <div class="board-header" style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <h3 class="section-title" style="margin-bottom: 2px;">📋 메인 오더 보드</h3>
+              <p class="session-label" id="session-label" style="font-size: var(--font-size-xs); color: var(--color-text-muted); margin: 0;">세션 로딩 중...</p>
+            </div>
+            <div class="board-actions" style="display: flex; gap: var(--space-2);">
+              <button class="btn btn--sm btn--ghost" id="new-session-btn">🔄 새 세션</button>
+              <button class="btn btn--sm btn--danger" id="reset-all-btn">🗑️ 전체 초기화</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Summary Card -->
+        <div id="order-summary" class="order-summary" style="margin-bottom: var(--space-4);">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Individual Orders Board -->
+        <div id="order-board" class="order-board">
+          <div class="empty-state board-empty">
+            <div class="empty-emoji">🍽️</div>
+            <p>아직 주문이 없습니다</p>
+            <p class="empty-sub">주문하기 탭에서 주문을 시작해보세요!</p>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===== TAB 3: ADMIN (관리) ===== -->
+      <section id="tab-admin" class="tab-content">
+        <div class="admin-section">
+
+          <!-- Member Management -->
+          <div class="admin-block">
+            <div class="admin-block__header">
+              <h3 class="admin-block__title">👥 팀원 관리</h3>
+            </div>
+            <div class="admin-block__body">
+              <div class="inline-add-form">
+                <input type="text" id="member-name-input" class="form-input" placeholder="이름" style="flex: 2;">
+                <input type="text" id="member-position-input" class="form-input" placeholder="직급" style="flex: 1;">
+                <button class="btn btn--primary" id="add-member-btn">➕ 추가</button>
+              </div>
+              <div id="member-list" class="admin-list">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Restaurant Management -->
+          <div class="admin-block">
+            <div class="admin-block__header">
+              <h3 class="admin-block__title">🏪 음식점 관리</h3>
+            </div>
+            <div class="admin-block__body">
+              <div class="inline-add-form">
+                <input type="text" id="restaurant-name-input" class="form-input" placeholder="음식점 이름">
+                <button class="btn btn--primary" id="add-restaurant-btn">➕ 추가</button>
+              </div>
+              <div id="restaurant-list-admin" class="admin-list">
+                <!-- Rendered dynamically -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========== MENU EDIT MODAL ========== -->
+    <div id="menu-modal" class="modal-overlay">
+      <div class="modal">
+        <div class="modal__header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-border-light); padding-bottom: var(--space-3); margin-bottom: var(--space-4);">
+          <h3 id="modal-title" class="modal__title" style="margin: 0; font-size: var(--font-size-lg);">📝 메뉴 편집</h3>
+          <button class="modal__close" id="modal-close-btn" style="border: none; background: none; font-size: var(--font-size-md); cursor: pointer;">✕</button>
+        </div>
+        <div class="modal__body">
+          <div class="menu-add-form" style="display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3); background: var(--color-bg); border-radius: var(--radius-md);">
+            <div class="form-group" style="display: flex; gap: var(--space-2);">
+              <select id="menu-category-select" class="form-select" style="flex: 1;">
+                <option value="">카테고리 선택</option>
+                <option value="__new__">+ 새 카테고리</option>
+              </select>
+              <input type="text" id="new-category-input" class="form-input" style="display:none; flex: 1;" placeholder="새 카테고리 이름">
+            </div>
+            <div class="form-group">
+              <input type="text" id="menu-name-input" class="form-input" placeholder="메뉴 이름">
+            </div>
+            <div class="form-group" style="display: flex; gap: var(--space-2);">
+              <input type="text" id="menu-desc-input" class="form-input" placeholder="설명 (선택)" style="flex: 2;">
+              <input type="number" id="menu-price-input" class="form-input" placeholder="가격(천원)" step="0.1" style="flex: 1;">
+            </div>
+            <button class="btn btn--primary btn--full" id="add-menu-btn" style="margin-top: var(--space-1);">➕ 메뉴 추가</button>
+          </div>
+          <div id="menu-edit-list" class="admin-list" style="max-height: 400px; overflow-y: auto;">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== BOTTOM TAB NAVIGATION ========== -->
+    <nav class="tab-nav">
+      <button class="tab-nav__btn active" data-tab="order">
+        <span class="tab-nav__icon">🔍</span>
+        <span class="tab-nav__label">주문하기</span>
+      </button>
+      <button class="tab-nav__btn" data-tab="board">
+        <span class="tab-nav__icon">📋</span>
+        <span class="tab-nav__label">주문현황</span>
+      </button>
+      <button class="tab-nav__btn" data-tab="admin">
+        <span class="tab-nav__icon">⚙️</span>
+        <span class="tab-nav__label">관리</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ========== SCRIPTS ========== -->
+  <!-- Firebase SDK (v9 compat - CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <!-- App Scripts (order matters!) -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/order.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/admin.js"></script>
+
+</body>
+</html>
